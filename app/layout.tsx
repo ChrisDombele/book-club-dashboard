@@ -9,7 +9,7 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Book Club",
+  title: "Book Club Dashboard",
   description: "Reading workspace for members, attendance, and analytics",
 };
 
