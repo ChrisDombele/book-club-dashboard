@@ -13,10 +13,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const links = [
+  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/members', label: 'Members', icon: Users },
   { href: '/books', label: 'Books', icon: BookMarked },
   { href: '/attendance', label: 'Attendance', icon: CalendarCheck },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
 ];
 
 export function WorkspaceSidebar() {
