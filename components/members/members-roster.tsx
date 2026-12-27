@@ -18,16 +18,20 @@ import {
   formatRate,
   memberInitials,
   memberName,
-  type MemberStats,
+  type Member,
+  type Summary,
 } from "@/lib/club-types";
 import { Search } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
+
+type RosterMember = Member & { status: string; stats: Summary };
 
 export function MembersRoster({
   members,
   canEdit,
 }: {
-  members: MemberStats[];
+  members: RosterMember[];
   canEdit: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -46,7 +50,7 @@ export function MembersRoster({
         <div>
           <h2 className="text-lg font-semibold">Club roster</h2>
           <p className="text-sm text-muted-foreground">
-            Member details, attendance, and reading progress.
+            Select a name to see their meetings and stats.
           </p>
         </div>
         <div className="relative w-full sm:w-64">
@@ -63,7 +67,8 @@ export function MembersRoster({
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
-            <TableHead>Join date</TableHead>
+            <TableHead>First joined</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead>Meetings attended</TableHead>
             <TableHead>Read the book</TableHead>
             {canEdit ? (
@@ -81,18 +86,30 @@ export function MembersRoster({
                       {memberInitials(member)}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="font-medium">{memberName(member)}</span>
+                  <Link
+                    href={`/members/${member.id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {memberName(member)}
+                  </Link>
                 </div>
               </TableCell>
-              <TableCell>{formatClubDate(member.join_date)}</TableCell>
               <TableCell>
-                {member.meetingsAttended} of {member.meetingsEligible}
+                {member.membership_periods[0]
+                  ? formatClubDate(member.membership_periods[0].start_date)
+                  : "Not set"}
+              </TableCell>
+              <TableCell>{member.status}</TableCell>
+              <TableCell>
+                {member.stats.chances
+                  ? `${member.stats.attended} of ${member.stats.chances}`
+                  : "No meetings yet"}
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-3">
-                  <Progress value={member.readRate ?? 0} className="w-24" />
+                  <Progress value={member.stats.readRate ?? 0} className="w-24" />
                   <span className="w-10 text-sm text-muted-foreground">
-                    {formatRate(member.readRate)}
+                    {formatRate(member.stats.readRate)}
                   </span>
                 </div>
               </TableCell>

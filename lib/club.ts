@@ -22,6 +22,13 @@ export async function requireAdmin() {
   return supabase;
 }
 
+/** Today as YYYY-MM-DD where the club meets. The server itself runs in UTC. */
+function clubToday() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+  }).format(new Date());
+}
+
 export async function getClubData() {
   const supabase = await createClient();
 
@@ -29,9 +36,11 @@ export async function getClubData() {
     await Promise.all([
       supabase
         .from("members")
-        .select("id, first_name, last_name, join_date, status")
-        .order("join_date")
-        .order("last_name"),
+        .select(
+          "id, first_name, last_name, membership_periods(id, start_date, end_date)",
+        )
+        .order("last_name")
+        .order("start_date", { referencedTable: "membership_periods" }),
       supabase.from("books").select("id, title, author").order("title"),
       supabase
         .from("meetings")
@@ -48,9 +57,17 @@ export async function getClubData() {
     meetingsResult.error ||
     attendanceResult.error;
 
+  // Longest-standing members first. The query already sorted by last name.
+  const firstJoined = (member: Member) =>
+    member.membership_periods[0]?.start_date ?? "9999";
+  const members = ((membersResult.data ?? []) as Member[]).sort((a, b) =>
+    firstJoined(a).localeCompare(firstJoined(b)),
+  );
+
   return {
     error: error?.message ?? null,
-    members: (membersResult.data ?? []) as Member[],
+    today: clubToday(),
+    members,
     books: (booksResult.data ?? []) as Book[],
     meetings: (meetingsResult.data ?? []) as Meeting[],
     attendance: (attendanceResult.data ?? []) as Attendance[],

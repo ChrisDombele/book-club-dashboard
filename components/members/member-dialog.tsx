@@ -71,16 +71,16 @@ export function MemberDialog({ member }: { member?: Member }) {
               required
             />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`join_date_${member?.id ?? "new"}`}>Join date</Label>
-            <Input
-              id={`join_date_${member?.id ?? "new"}`}
-              name="join_date"
-              type="date"
-              defaultValue={member?.join_date}
-              required
-            />
-          </div>
+          {member ? (
+            <p className="text-sm text-muted-foreground">
+              To change when they joined or left, open their page from the roster.
+            </p>
+          ) : (
+            <div className="grid gap-2">
+              <Label htmlFor="join_date_new">Join date</Label>
+              <Input id="join_date_new" name="join_date" type="date" required />
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel

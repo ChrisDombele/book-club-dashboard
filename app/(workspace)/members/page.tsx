@@ -4,22 +4,33 @@ import { MemberDialog } from '@/components/members/member-dialog';
 import { MembersRoster } from '@/components/members/members-roster';
 import { WorkspaceHeader } from '@/components/workspace/header';
 import { getClubData, isAdmin } from '@/lib/club';
-import { withMemberStats } from '@/lib/club-types';
+import {
+  isActive,
+  meetingRecords,
+  memberStatus,
+  summarize,
+} from '@/lib/club-types';
 import { BookOpen, Users } from 'lucide-react';
 import { Suspense } from 'react';
 
 async function MembersContent() {
-  const [{ error, members, meetings, attendance }, canEdit] = await Promise.all(
-    [getClubData(), isAdmin()],
-  );
+  const [{ error, today, members, meetings, attendance }, canEdit] =
+    await Promise.all([getClubData(), isAdmin()]);
 
   if (error) {
     return <ClubError message={error} />;
   }
 
-  const stats = withMemberStats(members, meetings, attendance);
-  const activeMembers = members.filter(
-    (member) => member.status === 'active',
+  const roster = members.map((member) => ({
+    ...member,
+    status: memberStatus(member, today),
+    stats: summarize(meetingRecords([member], meetings, attendance, today)),
+  }));
+  const activeMembers = members.filter((member) =>
+    isActive(member, today),
+  ).length;
+  const meetingsHeld = meetings.filter(
+    (meeting) => meeting.meeting_date <= today,
   ).length;
 
   return (
@@ -41,13 +52,13 @@ async function MembersContent() {
               </span>
               <span className="inline-flex items-center gap-2">
                 <BookOpen className="h-4 w-4" />
-                {meetings.length} meetings
+                {meetingsHeld} meetings
               </span>
             </div>
           </div>
         </div>
       </section>
-      <MembersRoster members={stats} canEdit={canEdit} />
+      <MembersRoster members={roster} canEdit={canEdit} />
     </div>
   );
 }

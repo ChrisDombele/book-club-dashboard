@@ -2,6 +2,7 @@
 
 import { updateAttendance } from "@/lib/club-actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -20,9 +21,11 @@ import {
 } from "@/components/ui/table";
 import {
   formatClubDate,
+  isMemberOn,
   meetingBook,
   memberInitials,
   memberName,
+  presenceOptions,
   type Attendance,
   type Meeting,
   type Member,
@@ -30,8 +33,7 @@ import {
 import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-const presenceOptions = ["Present", "Absent", "Excused"];
+import { useState } from "react";
 
 export function AttendanceBoard({
   members,
@@ -50,6 +52,26 @@ export function AttendanceBoard({
   const selected =
     meetings.find((meeting) => meeting.id === selectedMeetingId) ?? meetings[0];
   const book = selected ? meetingBook(selected) : null;
+  const [showEveryone, setShowEveryone] = useState(false);
+
+  const rows = selected
+    ? members.map((member) => {
+        const row = attendance.find(
+          (item) =>
+            item.meeting_id === selected.id && item.member_id === member.id,
+        );
+        return {
+          member,
+          presence: row?.presence ?? "Not recorded",
+          readBook: row?.read_book ?? false,
+          wasMember: isMemberOn(member, selected.meeting_date),
+        };
+      })
+    : [];
+  // Hide people who were not members that day, unless they came as a guest.
+  const shown = rows.filter(
+    (row) => showEveryone || row.wasMember || row.presence === "Present",
+  );
 
   async function save(
     memberId: number,
@@ -117,15 +139,7 @@ export function AttendanceBoard({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {members.map((member) => {
-                  const row = attendance.find(
-                    (item) =>
-                      item.meeting_id === selected.id &&
-                      item.member_id === member.id,
-                  );
-                  const presence = row?.presence ?? "Absent";
-                  const readBook = row?.read_book ?? false;
-
+                {shown.map(({ member, presence, readBook, wasMember }) => {
                   return (
                     <TableRow key={member.id}>
                       <TableCell>
@@ -135,7 +149,16 @@ export function AttendanceBoard({
                               {memberInitials(member)}
                             </AvatarFallback>
                           </Avatar>
-                          {memberName(member)}
+                          <div>
+                            {memberName(member)}
+                            {wasMember ? null : (
+                              <span className="block text-xs text-muted-foreground">
+                                {presence === "Present"
+                                  ? "Guest"
+                                  : "Not a member then"}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -146,7 +169,7 @@ export function AttendanceBoard({
                               save(member.id, value, readBook)
                             }
                           >
-                            <SelectTrigger className="w-32">
+                            <SelectTrigger className="w-36">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -180,6 +203,16 @@ export function AttendanceBoard({
                 })}
               </TableBody>
             </Table>
+            {canEdit && rows.some((row) => !row.wasMember) ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-3 text-primary"
+                onClick={() => setShowEveryone(!showEveryone)}
+              >
+                {showEveryone ? "Show members only" : "Add a guest"}
+              </Button>
+            ) : null}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">

@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/club";
+import { presenceOptions } from "@/lib/club-types";
 
 function refreshClub() {
   revalidatePath("/members");
+  revalidatePath("/members/[id]", "page");
   revalidatePath("/books");
   revalidatePath("/attendance");
   revalidatePath("/analytics");
@@ -72,29 +74,133 @@ export async function saveMember(formData: FormData) {
   const id = formData.get("id");
   const first_name = String(formData.get("first_name") ?? "").trim();
   const last_name = String(formData.get("last_name") ?? "").trim();
-  const join_date = String(formData.get("join_date") ?? "").trim();
 
-  if (!first_name || !last_name || !join_date) {
-    throw new Error("First name, last name, and join date are required.");
+  if (!first_name || !last_name) {
+    throw new Error("First name and last name are required.");
   }
 
   if (id) {
     const { error } = await supabase
       .from("members")
-      .update({ first_name, last_name, join_date })
+      .update({ first_name, last_name })
       .eq("id", Number(id));
     if (error) throw new Error(error.message);
   } else {
-    const { error } = await supabase.from("members").insert({
-      first_name,
-      last_name,
-      join_date,
-      status: "active",
+    const join_date = String(formData.get("join_date") ?? "").trim();
+    if (!join_date) throw new Error("A join date is required.");
+
+    const { error } = await supabase.rpc("add_member", {
+      p_first_name: first_name,
+      p_last_name: last_name,
+      p_start_date: join_date,
     });
     if (error) throw new Error(error.message);
   }
 
   refreshClub();
+}
+
+function periodError(error: { code: string; message: string }) {
+  if (error.code === "23P01") {
+    return "Those dates overlap another time they were a member.";
+  }
+  if (error.code === "23514") {
+    return "The leave date can't be before the join date.";
+  }
+  return error.message;
+}
+
+export async function markAsLeft(formData: FormData) {
+  const supabase = await requireAdmin();
+  const member_id = Number(formData.get("member_id"));
+  const end_date = String(formData.get("end_date") ?? "").trim();
+
+  if (!member_id || !end_date) {
+    return { error: "A leave date is required." };
+  }
+
+  const { data, error } = await supabase
+    .from("membership_periods")
+    .update({ end_date })
+    .eq("member_id", member_id)
+    .is("end_date", null)
+    .select("id");
+
+  if (error) return { error: periodError(error) };
+  if (data.length === 0) {
+    return { error: "This member is already marked as left." };
+  }
+
+  refreshClub();
+  return { error: null };
+}
+
+export async function rejoinClub(formData: FormData) {
+  const supabase = await requireAdmin();
+  const member_id = Number(formData.get("member_id"));
+  const start_date = String(formData.get("start_date") ?? "").trim();
+
+  if (!member_id || !start_date) {
+    return { error: "A rejoin date is required." };
+  }
+
+  const { error } = await supabase
+    .from("membership_periods")
+    .insert({ member_id, start_date });
+
+  if (error) return { error: periodError(error) };
+
+  refreshClub();
+  return { error: null };
+}
+
+export async function savePeriod(formData: FormData) {
+  const supabase = await requireAdmin();
+  const id = Number(formData.get("id"));
+  const start_date = String(formData.get("start_date") ?? "").trim();
+  const end_date = String(formData.get("end_date") ?? "").trim() || null;
+
+  if (!id || !start_date) {
+    return { error: "A join date is required." };
+  }
+
+  const { data, error } = await supabase
+    .from("membership_periods")
+    .update({ start_date, end_date })
+    .eq("id", id)
+    .select("id");
+
+  if (error) return { error: periodError(error) };
+  if (data.length === 0) {
+    return { error: "These dates could not be saved." };
+  }
+
+  refreshClub();
+  return { error: null };
+}
+
+export async function deletePeriod(formData: FormData) {
+  const supabase = await requireAdmin();
+  const id = Number(formData.get("id"));
+
+  if (!id) {
+    return { error: "Choose the dates to delete." };
+  }
+
+  const { data, error } = await supabase
+    .from("membership_periods")
+    .delete()
+    .eq("id", id)
+    .select("id");
+
+  if (error) return { error: error.message };
+  // RLS filters out blocked rows without raising an error.
+  if (data.length === 0) {
+    return { error: "These dates could not be deleted." };
+  }
+
+  refreshClub();
+  return { error: null };
 }
 
 export async function deleteMember(formData: FormData) {
@@ -105,7 +211,7 @@ export async function deleteMember(formData: FormData) {
     return { error: "A member is required." };
   }
 
-  // The attendance foreign key cascades, so their attendance rows go too.
+  // The foreign keys cascade, so their attendance and membership dates go too.
   const { data, error } = await supabase
     .from("members")
     .delete()
@@ -129,8 +235,12 @@ export async function updateAttendance(formData: FormData) {
   const supabase = await requireAdmin();
   const meeting_id = Number(formData.get("meeting_id"));
   const member_id = Number(formData.get("member_id"));
-  const presence = String(formData.get("presence") ?? "Absent");
+  const presence = String(formData.get("presence") ?? "");
   const read_book = String(formData.get("read_book") ?? "") === "true";
+
+  if (!presenceOptions.includes(presence)) {
+    throw new Error("Choose a valid attendance option.");
+  }
 
   const { error } = await supabase.from("attendance").upsert(
     {
@@ -155,33 +265,11 @@ export async function createMeeting(formData: FormData) {
     throw new Error("Book and meeting date are required.");
   }
 
-  const { data: meeting, error } = await supabase
+  // No attendance rows yet. A missing row shows as "Not recorded".
+  const { error } = await supabase
     .from("meetings")
-    .insert({ book_id, meeting_date })
-    .select("id")
-    .single();
-
-  if (error || !meeting) {
-    throw new Error(error?.message ?? "Could not create the meeting.");
-  }
-
-  const { data: members, error: membersError } = await supabase
-    .from("members")
-    .select("id");
-
-  if (membersError) throw new Error(membersError.message);
-
-  if (members && members.length > 0) {
-    const { error: attendanceError } = await supabase.from("attendance").insert(
-      members.map((member) => ({
-        meeting_id: meeting.id,
-        member_id: member.id,
-        presence: "Absent",
-        read_book: false,
-      })),
-    );
-    if (attendanceError) throw new Error(attendanceError.message);
-  }
+    .insert({ book_id, meeting_date });
+  if (error) throw new Error(error.message);
 
   refreshClub();
 }

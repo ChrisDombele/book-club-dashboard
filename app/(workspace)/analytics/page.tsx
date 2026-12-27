@@ -4,49 +4,59 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getClubData } from "@/lib/club";
 import {
-  eligibleAttendance,
   formatClubDate,
   formatRate,
+  isActive,
   meetingBook,
+  meetingRecords,
   memberName,
-  presentRate,
-  readBookRate,
-  withMemberStats,
+  summarize,
 } from "@/lib/club-types";
 import { BookOpen, CalendarCheck, Percent, Users } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 
 async function AnalyticsContent() {
-  const { error, members, meetings, attendance } = await getClubData();
+  const { error, today, members, meetings, attendance } = await getClubData();
 
   if (error) {
     return <ClubError message={error} />;
   }
 
-  const eligible = eligibleAttendance(members, meetings, attendance);
-  const activeMembers = members.filter((member) => member.status === "active").length;
-  // Members with no eligible meetings go last.
-  const memberStats = withMemberStats(members, meetings, attendance).sort(
-    (a, b) => (b.readRate ?? -1) - (a.readRate ?? -1),
-  );
+  const records = meetingRecords(members, meetings, attendance, today);
+  const club = summarize(records);
+  const activeMembers = members.filter((member) => isActive(member, today)).length;
+  // Members with no meetings to count go last.
+  const memberStats = members
+    .map((member) => ({
+      member,
+      stats: summarize(records.filter((record) => record.member === member)),
+    }))
+    .sort((a, b) => (b.stats.readRate ?? -1) - (a.stats.readRate ?? -1));
 
-  const meetingRates = meetings.map((meeting) => ({
-    meeting,
-    rate: presentRate(eligible.filter((row) => row.meeting_id === meeting.id)),
-  }));
+  const meetingStats = meetings
+    .filter((meeting) => meeting.meeting_date <= today)
+    .map((meeting) => ({
+      meeting,
+      stats: summarize(records.filter((record) => record.meeting === meeting)),
+    }));
 
   const stats = [
     {
       label: "Average attendance",
-      value: formatRate(presentRate(eligible)),
+      value: formatRate(club.attendanceRate),
       icon: Percent,
     },
     {
       label: "Read the book",
-      value: formatRate(readBookRate(eligible)),
+      value: formatRate(club.readRate),
       icon: BookOpen,
     },
-    { label: "Meetings held", value: String(meetings.length), icon: CalendarCheck },
+    {
+      label: "Meetings held",
+      value: String(meetingStats.length),
+      icon: CalendarCheck,
+    },
     { label: "Active members", value: String(activeMembers), icon: Users },
   ];
 
@@ -76,23 +86,29 @@ async function AnalyticsContent() {
           <CardContent className="p-5">
             <h2 className="font-semibold">Attendance rate by meeting</h2>
             <p className="mb-4 text-sm text-muted-foreground">
-              Share of members who were present. Leaves out excused members and
-              anyone who had not joined yet.
+              Share of members who came. Leaves out anyone excused and anyone who
+              was not a member on that date.
             </p>
             <div className="flex flex-col gap-4">
-              {meetingRates.map(({ meeting, rate }) => (
+              {meetingStats.map(({ meeting, stats }) => (
                 <div key={meeting.id} className="grid grid-cols-[1fr_auto] gap-3">
                   <div>
                     <p className="text-sm font-medium">
                       {meetingBook(meeting)?.title ?? "Meeting"}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatClubDate(meeting.meeting_date)}
+                      {formatClubDate(meeting.meeting_date)} ·{" "}
+                      {stats.chances
+                        ? `${stats.attended} of ${stats.chances} members`
+                        : "Not recorded yet"}
+                      {stats.guests
+                        ? ` · +${stats.guests} ${stats.guests === 1 ? "guest" : "guests"}`
+                        : ""}
                     </p>
-                    <Progress value={rate ?? 0} className="mt-2" />
+                    <Progress value={stats.attendanceRate ?? 0} className="mt-2" />
                   </div>
                   <span className="self-center text-sm text-muted-foreground">
-                    {formatRate(rate)}
+                    {formatRate(stats.attendanceRate)}
                   </span>
                 </div>
               ))}
@@ -104,18 +120,23 @@ async function AnalyticsContent() {
           <CardContent className="p-5">
             <h2 className="font-semibold">Read-the-book rate by member</h2>
             <p className="mb-4 text-sm text-muted-foreground">
-              Share of meetings since joining where each member read the book.
+              Share of meetings while a member where each person read the book.
               Leaves out excused meetings.
             </p>
             <div className="flex flex-col gap-4">
-              {memberStats.map((member) => (
+              {memberStats.map(({ member, stats }) => (
                 <div key={member.id} className="grid grid-cols-[1fr_auto] gap-3">
                   <div>
-                    <p className="text-sm font-medium">{memberName(member)}</p>
-                    <Progress value={member.readRate ?? 0} className="mt-2" />
+                    <Link
+                      href={`/members/${member.id}`}
+                      className="text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      {memberName(member)}
+                    </Link>
+                    <Progress value={stats.readRate ?? 0} className="mt-2" />
                   </div>
                   <span className="self-center text-sm text-muted-foreground">
-                    {formatRate(member.readRate)}
+                    {formatRate(stats.readRate)}
                   </span>
                 </div>
               ))}

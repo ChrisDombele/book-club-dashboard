@@ -1,9 +1,16 @@
+/** One stretch of membership. A null end date means they are still a member. */
+export type MembershipPeriod = {
+  id: number;
+  start_date: string;
+  end_date: string | null;
+};
+
 export type Member = {
   id: number;
   first_name: string;
   last_name: string;
-  join_date: string;
-  status: string;
+  /** Oldest first. */
+  membership_periods: MembershipPeriod[];
 };
 
 export type Book = {
@@ -19,6 +26,8 @@ export type Meeting = {
   books: Book | Book[] | null;
 };
 
+export const presenceOptions = ["Not recorded", "Present", "Absent", "Excused"];
+
 export type Attendance = {
   meeting_id: number;
   member_id: number;
@@ -26,11 +35,20 @@ export type Attendance = {
   read_book: boolean;
 };
 
-export type MemberStats = Member & {
-  meetingsAttended: number;
-  meetingsEligible: number;
-  /** Null when the member has no eligible meetings yet. */
-  readRate: number | null;
+export type MeetingOutcome =
+  | "Attended"
+  | "Absent"
+  | "Excused"
+  | "Not recorded"
+  | "Missed while away"
+  | "Guest";
+
+/** What one meeting meant for one member. */
+export type MeetingRecord = {
+  member: Member;
+  meeting: Meeting;
+  outcome: MeetingOutcome;
+  readBook: boolean;
 };
 
 export function memberName(member: Pick<Member, "first_name" | "last_name">) {
@@ -54,60 +72,122 @@ export function meetingBook(meeting: Meeting): Book | null {
   return Array.isArray(meeting.books) ? meeting.books[0] ?? null : meeting.books;
 }
 
+// Dates are YYYY-MM-DD, so string order is date order.
+export function periodCovers(period: MembershipPeriod, date: string) {
+  return date >= period.start_date && (!period.end_date || date <= period.end_date);
+}
+
+export function isMemberOn(member: Member, date: string) {
+  return member.membership_periods.some((period) => periodCovers(period, date));
+}
+
+/** A meeting on someone's last day still counts, but they show as left that day. */
+export function isActive(member: Member, today: string) {
+  return member.membership_periods.some(
+    (period) =>
+      period.start_date <= today && (!period.end_date || period.end_date > today),
+  );
+}
+
+export function memberStatus(member: Member, today: string) {
+  if (isActive(member, today)) return "Active";
+  const latest = member.membership_periods.at(-1);
+  if (!latest) return "No join date";
+  return latest.end_date && latest.end_date <= today
+    ? `Left ${formatClubDate(latest.end_date)}`
+    : `Joins ${formatClubDate(latest.start_date)}`;
+}
+
+function meetingOutcome(
+  member: Member,
+  meetingDate: string,
+  presence: string | undefined,
+): MeetingOutcome | null {
+  if (isMemberOn(member, meetingDate)) {
+    if (presence === "Present") return "Attended";
+    if (presence === "Absent" || presence === "Excused") return presence;
+    return "Not recorded";
+  }
+  if (presence === "Present") return "Guest";
+
+  // Counts every meeting since they left, whether or not they came back. Meetings
+  // before someone first joined are not theirs to miss.
+  const joinedBefore = member.membership_periods.some(
+    (period) => period.start_date < meetingDate,
+  );
+  return joinedBefore ? "Missed while away" : null;
+}
+
 /**
- * Attendance rows that count toward stats. Leaves out excused members and
- * meetings held before the member joined.
+ * Every past meeting that applies to each member. All attendance stats come
+ * from these records, so the counting rules live in one place.
  */
-export function eligibleAttendance(
+export function meetingRecords(
   members: Member[],
   meetings: Meeting[],
   attendance: Attendance[],
-): Attendance[] {
-  const joinDates = new Map(members.map((member) => [member.id, member.join_date]));
-  const meetingDates = new Map(
-    meetings.map((meeting) => [meeting.id, meeting.meeting_date]),
+  today: string,
+): MeetingRecord[] {
+  const rows = new Map(
+    attendance.map((row) => [`${row.meeting_id}:${row.member_id}`, row]),
   );
+  const held = meetings.filter((meeting) => meeting.meeting_date <= today);
 
-  return attendance.filter((row) => {
-    const joinDate = joinDates.get(row.member_id);
-    const meetingDate = meetingDates.get(row.meeting_id);
-    if (!joinDate || !meetingDate || row.presence === "Excused") return false;
-    // Both are YYYY-MM-DD, so string order is date order.
-    return meetingDate >= joinDate;
-  });
+  return members.flatMap((member) =>
+    held.flatMap((meeting) => {
+      const row = rows.get(`${meeting.id}:${member.id}`);
+      const outcome = meetingOutcome(member, meeting.meeting_date, row?.presence);
+      return outcome
+        ? [{ member, meeting, outcome, readBook: row?.read_book ?? false }]
+        : [];
+    }),
+  );
 }
 
-export function presentRate(rows: Attendance[]): number | null {
-  if (rows.length === 0) return null;
-  const present = rows.filter((row) => row.presence === "Present").length;
-  return Math.round((present / rows.length) * 100);
+function percent(part: number, whole: number) {
+  return whole === 0 ? null : Math.round((part / whole) * 100);
 }
 
-export function readBookRate(rows: Attendance[]): number | null {
-  if (rows.length === 0) return null;
-  const read = rows.filter((row) => row.read_book).length;
-  return Math.round((read / rows.length) * 100);
+export function summarize(records: MeetingRecord[]) {
+  const count = (outcome: MeetingOutcome) =>
+    records.filter((record) => record.outcome === outcome).length;
+
+  const attended = count("Attended");
+  const absent = count("Absent");
+  const excused = count("Excused");
+  const away = count("Missed while away");
+  // Chances to attend: meetings held during a stay, minus excused ones and ones
+  // nobody has filled in yet.
+  const chances = attended + absent;
+  const read = records.filter(
+    (record) =>
+      record.readBook &&
+      (record.outcome === "Attended" || record.outcome === "Absent"),
+  ).length;
+  const missed = absent + excused + away;
+  const sinceJoining = attended + missed;
+
+  return {
+    attended,
+    absent,
+    excused,
+    away,
+    /** Every meeting they did not come to since first joining, for any reason. */
+    missed,
+    notRecorded: count("Not recorded"),
+    guests: count("Guest"),
+    chances,
+    read,
+    sinceJoining,
+    /** Rates are null when there is nothing to measure yet. */
+    attendanceRate: percent(attended, chances),
+    readRate: percent(read, chances),
+    sinceJoiningRate: percent(attended, sinceJoining),
+  };
 }
+
+export type Summary = ReturnType<typeof summarize>;
 
 export function formatRate(rate: number | null) {
   return rate === null ? "N/A" : `${rate}%`;
-}
-
-export function withMemberStats(
-  members: Member[],
-  meetings: Meeting[],
-  attendance: Attendance[],
-): MemberStats[] {
-  const eligible = eligibleAttendance(members, meetings, attendance);
-
-  return members.map((member) => {
-    const rows = eligible.filter((row) => row.member_id === member.id);
-
-    return {
-      ...member,
-      meetingsAttended: rows.filter((row) => row.presence === "Present").length,
-      meetingsEligible: rows.length,
-      readRate: readBookRate(rows),
-    };
-  });
 }

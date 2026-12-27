@@ -17,7 +17,8 @@ export function DeleteMemberDialog({ member }: { member: Member }) {
             {memberName(member)}
           </span>{" "}
           and all of their attendance records, which also changes past meeting
-          stats. This cannot be undone.
+          stats. If they left the club, use &quot;Mark as left&quot; on their
+          page instead. This cannot be undone.
         </>
       }
     />
