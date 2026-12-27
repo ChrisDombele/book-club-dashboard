@@ -5,9 +5,7 @@ import {
   MarkAsLeftDialog,
   RejoinDialog,
 } from "@/components/members/stay-dialogs";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -16,7 +14,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { WorkspaceHeader } from "@/components/workspace/header";
 import { getClubData, isAdmin } from "@/lib/club";
 import { deletePeriod } from "@/lib/club-actions";
 import {
@@ -25,14 +22,12 @@ import {
   isActive,
   meetingBook,
   meetingRecords,
-  memberInitials,
   memberName,
   memberStatus,
   periodCovers,
   summarize,
   type MeetingRecord,
 } from "@/lib/club-types";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -100,7 +95,6 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
     { label: "Absent", value: stats.absent },
     { label: "Excused", value: stats.excused },
     { label: "Missed while away", value: stats.away },
-    // These two are not part of the usual picture, so only show them if used.
     ...(stats.notRecorded
       ? [{ label: "Not recorded", value: stats.notRecorded }]
       : []),
@@ -109,23 +103,16 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Avatar className="h-12 w-12">
-            <AvatarFallback className="bg-accent text-accent-foreground">
-              {memberInitials(member)}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h1 className="text-3xl font-semibold">{memberName(member)}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge variant={active ? "default" : "secondary"}>
-                {memberStatus(member, today)}
-              </Badge>
-              {periods[0] ? (
-                <span>First joined {formatClubDate(periods[0].start_date)}</span>
-              ) : null}
-            </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="font-serif text-4xl leading-tight">{memberName(member)}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <Badge variant={active ? "default" : "secondary"}>
+              {memberStatus(member, today)}
+            </Badge>
+            {periods[0] ? (
+              <span>First joined {formatClubDate(periods[0].start_date)}</span>
+            ) : null}
           </div>
         </div>
         {canEdit && hasOpenPeriod ? (
@@ -137,7 +124,7 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {missed.length >= 2 ? (
-        <p className="rounded-xl border bg-accent px-4 py-3 text-sm text-accent-foreground">
+        <p className="border-t border-[hsl(var(--rule))] pt-4 text-sm">
           Missed the last {missed.length} meetings
           {missed.every((record) => record.readBook)
             ? ", but read every book."
@@ -145,34 +132,28 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
         </p>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <dl className="grid gap-8 md:grid-cols-3">
         {cards.map((card) => (
-          <Card key={card.label} className="rounded-2xl shadow-sm">
-            <CardContent className="p-5">
-              <p className="text-3xl font-semibold">{card.value}</p>
-              <p className="text-sm font-medium">{card.label}</p>
-              <p className="text-sm text-muted-foreground">{card.detail}</p>
-            </CardContent>
-          </Card>
+          <div key={card.label}>
+            <dt className="text-sm text-muted-foreground">{card.label}</dt>
+            <dd className="mt-1 font-serif text-3xl tabular">{card.value}</dd>
+            <p className="mt-1 text-sm text-muted-foreground">{card.detail}</p>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <Card className="rounded-2xl shadow-sm">
-        <CardContent className="p-5">
-          <dl className="grid grid-cols-2 gap-4 md:flex md:flex-wrap md:gap-10">
-            {counts.map((item) => (
-              <div key={item.label} className="flex flex-col-reverse">
-                <dt className="text-sm text-muted-foreground">{item.label}</dt>
-                <dd className="text-xl font-semibold">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+      <dl className="grid grid-cols-2 gap-6 border-t border-border pt-6 md:flex md:flex-wrap md:gap-10">
+        {counts.map((item) => (
+          <div key={item.label} className="flex flex-col-reverse">
+            <dt className="text-sm text-muted-foreground">{item.label}</dt>
+            <dd className="font-serif text-2xl tabular">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <section className="rounded-2xl border bg-card p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">Membership</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
+      <section>
+        <h2 className="font-serif text-2xl">Membership</h2>
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">
           Each time they were in the club.
         </p>
         <Table>
@@ -226,8 +207,8 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
         </Table>
       </section>
 
-      <section className="rounded-2xl border bg-card p-5 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold">Meetings</h2>
+      <section>
+        <h2 className="mb-4 font-serif text-2xl">Meetings</h2>
         {records.length === 0 ? (
           <p className="text-sm text-muted-foreground">No meetings yet.</p>
         ) : (
@@ -251,7 +232,9 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
                   }
                 >
                   <TableCell>{formatClubDate(record.meeting.meeting_date)}</TableCell>
-                  <TableCell>{meetingBook(record.meeting)?.title ?? "Meeting"}</TableCell>
+                  <TableCell className="font-serif">
+                    {meetingBook(record.meeting)?.title ?? "Meeting"}
+                  </TableCell>
                   <TableCell>{record.outcome}</TableCell>
                   <TableCell>{record.readBook ? "Yes" : "No"}</TableCell>
                 </TableRow>
@@ -266,22 +249,18 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
 
 export default function MemberPage({ params }: PageProps<"/members/[id]">) {
   return (
-    <>
-      <WorkspaceHeader section="Members" />
-      <main className="flex flex-1 flex-col gap-6 p-6">
-        <Link
-          href="/members"
-          className="inline-flex items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          All members
-        </Link>
-        <Suspense
-          fallback={<p className="text-sm text-muted-foreground">Loading member...</p>}
-        >
-          <MemberContent params={params} />
-        </Suspense>
-      </main>
-    </>
+    <main className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-10 md:py-10">
+      <Link
+        href="/members"
+        className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        All members
+      </Link>
+      <Suspense
+        fallback={<p className="text-sm text-muted-foreground">Loading member...</p>}
+      >
+        <MemberContent params={params} />
+      </Suspense>
+    </main>
   );
 }

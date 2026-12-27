@@ -21,7 +21,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Book } from "@/lib/club-types";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 
 export function NewMeetingDialog({ books }: { books: Book[] }) {
@@ -31,10 +30,7 @@ export function NewMeetingDialog({ books }: { books: Book[] }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="rounded-full px-4">
-          <Plus className="h-4 w-4" />
-          New meeting
-        </Button>
+        <Button>New meeting</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

@@ -2,7 +2,6 @@ import { AdminOnly } from "@/components/admin-only";
 import { BookDialog } from "@/components/books/book-dialog";
 import { BooksTable } from "@/components/books/books-table";
 import { ClubError } from "@/components/club-error";
-import { WorkspaceHeader } from "@/components/workspace/header";
 import { getClubData, isAdmin } from "@/lib/club";
 import { Suspense } from "react";
 
@@ -21,24 +20,21 @@ async function BooksContent() {
 
 export default function BooksPage() {
   return (
-    <>
-      <WorkspaceHeader section="Books" />
-      <main className="flex flex-1 flex-col gap-6 p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold">Books</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Browse the club reading list.
-            </p>
-          </div>
-          <AdminOnly>
-            <BookDialog />
-          </AdminOnly>
+    <main className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-10 md:py-10">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-serif text-4xl leading-tight">Books</h1>
+          <p className="mt-2 max-w-[60ch] text-sm text-muted-foreground">
+            Browse the club reading list.
+          </p>
         </div>
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading books...</p>}>
-          <BooksContent />
-        </Suspense>
-      </main>
-    </>
+        <AdminOnly>
+          <BookDialog />
+        </AdminOnly>
+      </div>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading books...</p>}>
+        <BooksContent />
+      </Suspense>
+    </main>
   );
 }

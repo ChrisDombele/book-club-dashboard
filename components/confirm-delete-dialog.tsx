@@ -10,7 +10,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 export function ConfirmDeleteDialog({
@@ -40,8 +39,7 @@ export function ConfirmDeleteDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive dark:text-red-400">
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="sm" className="text-destructive">
           Delete
         </Button>
       </DialogTrigger>

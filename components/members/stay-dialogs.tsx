@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { markAsLeft, rejoinClub, savePeriod } from "@/lib/club-actions";
 import type { MembershipPeriod } from "@/lib/club-types";
-import { Pencil } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 type DateField = {
@@ -164,8 +163,7 @@ export function EditStayDialog({ period }: { period: MembershipPeriod }) {
   return (
     <DatesDialog
       trigger={
-        <Button variant="ghost" size="sm" className="text-primary">
-          <Pencil className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="sm">
           Edit
         </Button>
       }

@@ -14,7 +14,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Book } from "@/lib/club-types";
-import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 
 export function BookDialog({ book }: { book?: Book }) {
@@ -25,15 +24,11 @@ export function BookDialog({ book }: { book?: Book }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {editing ? (
-          <Button variant="ghost" size="sm" className="text-primary">
-            <Pencil className="h-3.5 w-3.5" />
+          <Button variant="ghost" size="sm">
             Edit
           </Button>
         ) : (
-          <Button className="rounded-full px-4">
-            <Plus className="h-4 w-4" />
-            Add book
-          </Button>
+          <Button>Add book</Button>
         )}
       </DialogTrigger>
       <DialogContent>
