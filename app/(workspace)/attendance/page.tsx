@@ -1,7 +1,6 @@
 import { AttendanceBoard } from "@/components/attendance/attendance-board";
 import { NewMeetingDialog } from "@/components/attendance/new-meeting-dialog";
 import { ClubError } from "@/components/club-error";
-import { WorkspaceHeader } from "@/components/workspace/header";
 import { getClubData, isAdmin } from "@/lib/club";
 import { Suspense } from "react";
 
@@ -21,10 +20,10 @@ async function AttendanceContent({
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold">Attendance by meeting</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="font-serif text-4xl leading-tight">Attendance</h1>
+          <p className="mt-2 max-w-[60ch] text-sm text-muted-foreground">
             {canEdit
               ? "Record who joined the discussion and who finished the book."
               : "See who joined the discussion and who finished the book."}
@@ -49,13 +48,10 @@ export default function AttendancePage({
   searchParams: Promise<{ meeting?: string }>;
 }) {
   return (
-    <>
-      <WorkspaceHeader section="Attendance" />
-      <main className="flex flex-1 flex-col gap-6 p-6">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading attendance...</p>}>
-          <AttendanceContent searchParams={searchParams} />
-        </Suspense>
-      </main>
-    </>
+    <main className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-10 md:py-10">
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading attendance...</p>}>
+        <AttendanceContent searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }

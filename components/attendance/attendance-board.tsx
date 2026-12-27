@@ -1,7 +1,6 @@
 "use client";
 
 import { updateAttendance } from "@/lib/club-actions";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,14 +22,12 @@ import {
   formatClubDate,
   isMemberOn,
   meetingBook,
-  memberInitials,
   memberName,
   presenceOptions,
   type Attendance,
   type Meeting,
   type Member,
 } from "@/lib/club-types";
-import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -49,8 +46,12 @@ export function AttendanceBoard({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const orderedMeetings = [...meetings].sort((a, b) =>
+    b.meeting_date.localeCompare(a.meeting_date),
+  );
   const selected =
-    meetings.find((meeting) => meeting.id === selectedMeetingId) ?? meetings[0];
+    orderedMeetings.find((meeting) => meeting.id === selectedMeetingId) ??
+    orderedMeetings[0];
   const book = selected ? meetingBook(selected) : null;
   const [showEveryone, setShowEveryone] = useState(false);
 
@@ -68,7 +69,6 @@ export function AttendanceBoard({
         };
       })
     : [];
-  // Hide people who were not members that day, unless they came as a guest.
   const shown = rows.filter(
     (row) => showEveryone || row.wasMember || row.presence === "Present",
   );
@@ -89,45 +89,46 @@ export function AttendanceBoard({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
-      <section className="rounded-2xl border bg-card p-4 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold">Club meetings</h2>
-        <div className="flex flex-col gap-2">
-          {meetings.map((meeting) => {
-            const meetingTitle = meetingBook(meeting)?.title ?? "Untitled book";
-            const active = selected?.id === meeting.id;
-            return (
-              <Link
-                key={meeting.id}
-                href={`/attendance?meeting=${meeting.id}`}
-                className={`flex items-start gap-3 rounded-xl border px-3 py-3 text-left ${
-                  active
-                    ? "border-primary/30 bg-accent"
-                    : "border-transparent hover:bg-muted"
-                }`}
-              >
-                <BookOpen className="mt-0.5 h-4 w-4 text-primary" />
-                <span>
-                  <span className="block text-sm font-medium">{meetingTitle}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatClubDate(meeting.meeting_date)}
+    <div className="grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <section className="order-2 lg:order-1">
+        <h2 className="mb-3 font-serif text-xl">Meetings</h2>
+        {meetings.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No meetings yet.</p>
+        ) : (
+          <div className="flex gap-4 overflow-x-auto lg:flex-col lg:gap-0">
+            {orderedMeetings.map((meeting) => {
+              const meetingTitle = meetingBook(meeting)?.title ?? "Untitled book";
+              const active = selected?.id === meeting.id;
+              return (
+                <Link
+                  key={meeting.id}
+                  href={`/attendance?meeting=${meeting.id}`}
+                  className={`min-w-[9.5rem] shrink-0 border-t border-border py-3 lg:min-w-0 ${
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span className={`block text-sm ${active ? "font-bold" : ""}`}>
+                    {meetingTitle}
                   </span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+                  <span className="text-xs">{formatClubDate(meeting.meeting_date)}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+      <section className="order-1 lg:order-2">
         {selected ? (
           <>
-            <div className="mb-4">
-              <h2 className="text-xl font-semibold">
+            <div className="mb-5">
+              <h2 className="font-serif text-2xl leading-snug">
                 {book?.title ?? "Meeting"}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                {book?.author} · {formatClubDate(selected.meeting_date)}
+              <p className="mt-1 text-sm text-muted-foreground">
+                {[book?.author, formatClubDate(selected.meeting_date)]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
             </div>
             <Table>
@@ -143,22 +144,15 @@ export function AttendanceBoard({
                   return (
                     <TableRow key={member.id}>
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar>
-                            <AvatarFallback className="bg-accent text-accent-foreground">
-                              {memberInitials(member)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            {memberName(member)}
-                            {wasMember ? null : (
-                              <span className="block text-xs text-muted-foreground">
-                                {presence === "Present"
-                                  ? "Guest"
-                                  : "Not a member then"}
-                              </span>
-                            )}
-                          </div>
+                        <div>
+                          {memberName(member)}
+                          {wasMember ? null : (
+                            <span className="block text-xs text-muted-foreground">
+                              {presence === "Present"
+                                ? "Guest"
+                                : "Not a member then"}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -207,7 +201,7 @@ export function AttendanceBoard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="mt-3 text-primary"
+                className="mt-3"
                 onClick={() => setShowEveryone(!showEveryone)}
               >
                 {showEveryone ? "Show members only" : "Add a guest"}

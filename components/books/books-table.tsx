@@ -3,16 +3,7 @@
 import { BookDialog } from "@/components/books/book-dialog";
 import { DeleteBookDialog } from "@/components/books/delete-book-dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { Book } from "@/lib/club-types";
-import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 export function BooksTable({
@@ -35,53 +26,52 @@ export function BooksTable({
   }, [books, query]);
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold">Club books</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="font-serif text-2xl">Club books</h2>
+          <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
             {canEdit
               ? "Add a new title, edit one already on the list, or delete a book added by mistake."
               : "Every title on the club reading list."}
           </p>
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="w-full sm:w-64">
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search books..."
-            className="pl-9"
+            placeholder="Search books"
+            aria-label="Search books"
           />
         </div>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>Author</TableHead>
-            {canEdit ? (
-              <TableHead className="text-right">Actions</TableHead>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+      {filtered.length === 0 ? (
+        <p className="border-t border-border py-6 text-sm text-muted-foreground">
+          {books.length === 0
+            ? "No books on the list yet."
+            : "No books match that search."}
+        </p>
+      ) : (
+        <ul>
           {filtered.map((book) => (
-            <TableRow key={book.id}>
-              <TableCell className="font-medium">{book.title}</TableCell>
-              <TableCell>{book.author}</TableCell>
+            <li
+              key={book.id}
+              className="flex flex-col gap-2 border-t border-border py-4 sm:flex-row sm:items-baseline sm:justify-between"
+            >
+              <div>
+                <p className="font-serif text-xl leading-snug">{book.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{book.author}</p>
+              </div>
               {canEdit ? (
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <BookDialog book={book} />
-                    <DeleteBookDialog book={book} />
-                  </div>
-                </TableCell>
+                <div className="flex gap-1">
+                  <BookDialog book={book} />
+                  <DeleteBookDialog book={book} />
+                </div>
               ) : null}
-            </TableRow>
+            </li>
           ))}
-        </TableBody>
-      </Table>
+        </ul>
+      )}
     </section>
   );
 }

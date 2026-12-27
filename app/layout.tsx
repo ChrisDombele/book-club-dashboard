@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { Atkinson_Hyperlegible, Petrona } from 'next/font/google';
 import { ThemeProvider } from 'next-themes';
 import './globals.css';
 
@@ -9,14 +9,21 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: 'Book Club Dashboard',
+  title: 'Cliterature',
   description: 'Reading workspace for members, attendance, and analytics',
 };
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  display: 'swap',
+const sans = Atkinson_Hyperlegible({
   subsets: ['latin'],
+  weight: ['400', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const serif = Petrona({
+  subsets: ['latin'],
+  variable: '--font-serif',
+  display: 'swap',
 });
 
 export default function RootLayout({
@@ -26,10 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased`}>
+      <body className={`${sans.variable} ${serif.variable} font-sans antialiased`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
+          defaultTheme="light"
           enableSystem={true}
           disableTransitionOnChange
         >
