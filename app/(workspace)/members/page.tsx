@@ -4,6 +4,7 @@ import { MemberDialog } from '@/components/members/member-dialog';
 import { MembersRoster } from '@/components/members/members-roster';
 import { getClubData, isAdmin } from '@/lib/club';
 import {
+  inactiveDate,
   isActive,
   meetingRecords,
   memberStatus,
@@ -22,6 +23,7 @@ async function MembersContent() {
   const roster = members.map((member) => ({
     ...member,
     status: memberStatus(member, today),
+    inactiveDate: inactiveDate(member, today),
     stats: summarize(meetingRecords([member], meetings, attendance, today)),
   }));
   const activeMembers = members.filter((member) =>
