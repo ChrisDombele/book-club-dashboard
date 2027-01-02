@@ -36,6 +36,7 @@ import { useMemo, useState } from 'react';
 type RosterMember = Member & {
   status: string;
   inactiveDate: string | null;
+  missedInARow: number;
   stats: Summary;
 };
 
@@ -177,6 +178,11 @@ export function MembersRoster({
                 </TableCell>
                 <TableCell>
                   {member.inactiveDate ? 'Inactive' : member.status}
+                  {canEdit && member.missedInARow >= 2 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      Missed the last {member.missedInARow} meetings
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   {member.stats.chances

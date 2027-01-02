@@ -150,7 +150,7 @@ export function AttendanceBoard({
                             <span className="block text-xs text-muted-foreground">
                               {presence === "Present"
                                 ? "Guest"
-                                : "Not a member then"}
+                                : "Not active then"}
                             </span>
                           )}
                         </div>

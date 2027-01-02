@@ -102,21 +102,21 @@ export async function saveMember(formData: FormData) {
 
 function periodError(error: { code: string; message: string }) {
   if (error.code === "23P01") {
-    return "Those dates overlap another time they were a member.";
+    return "Those dates overlap another time they were active.";
   }
   if (error.code === "23514") {
-    return "The leave date can't be before the join date.";
+    return "The inactive date can't be before the start date.";
   }
   return error.message;
 }
 
-export async function markAsLeft(formData: FormData) {
+export async function markAsInactive(formData: FormData) {
   const supabase = await requireAdmin();
   const member_id = Number(formData.get("member_id"));
   const end_date = String(formData.get("end_date") ?? "").trim();
 
   if (!member_id || !end_date) {
-    return { error: "A leave date is required." };
+    return { error: "An inactive date is required." };
   }
 
   const { data, error } = await supabase
@@ -128,20 +128,20 @@ export async function markAsLeft(formData: FormData) {
 
   if (error) return { error: periodError(error) };
   if (data.length === 0) {
-    return { error: "This member is already marked as left." };
+    return { error: "This member is already inactive." };
   }
 
   refreshClub();
   return { error: null };
 }
 
-export async function rejoinClub(formData: FormData) {
+export async function markAsActive(formData: FormData) {
   const supabase = await requireAdmin();
   const member_id = Number(formData.get("member_id"));
   const start_date = String(formData.get("start_date") ?? "").trim();
 
   if (!member_id || !start_date) {
-    return { error: "A rejoin date is required." };
+    return { error: "A start date is required." };
   }
 
   const { error } = await supabase
@@ -161,7 +161,7 @@ export async function savePeriod(formData: FormData) {
   const end_date = String(formData.get("end_date") ?? "").trim() || null;
 
   if (!id || !start_date) {
-    return { error: "A join date is required." };
+    return { error: "A start date is required." };
   }
 
   const { data, error } = await supabase

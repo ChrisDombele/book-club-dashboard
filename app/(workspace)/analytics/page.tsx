@@ -64,7 +64,7 @@ async function AnalyticsContent() {
           <h2 className="font-serif text-2xl">Attendance by meeting</h2>
           <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
             Share of members who came. Leaves out anyone excused and anyone who
-            was not a member on that date.
+            was not active on that date.
           </p>
           <div className="mt-6 flex flex-col">
             {meetingStats.length === 0 ? (
@@ -106,7 +106,7 @@ async function AnalyticsContent() {
         <section>
           <h2 className="font-serif text-2xl">Read the book, by member</h2>
           <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
-            Share of meetings while a member where each person read the book.
+            Share of meetings while active where each person read the book.
             Leaves out excused meetings.
           </p>
           <div className="mt-6 flex flex-col">

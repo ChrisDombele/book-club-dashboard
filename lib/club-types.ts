@@ -1,4 +1,4 @@
-/** One stretch of membership. A null end date means they are still a member. */
+/** One stretch of membership. A null end date means they are still active. */
 export type MembershipPeriod = {
   id: number;
   start_date: string;
@@ -40,7 +40,7 @@ export type MeetingOutcome =
   | 'Absent'
   | 'Excused'
   | 'Not recorded'
-  | 'Missed while away'
+  | 'Missed while inactive'
   | 'Guest';
 
 /** What one meeting meant for one member. */
@@ -87,16 +87,20 @@ export function isMemberOn(member: Member, date: string) {
   return member.membership_periods.some((period) => periodCovers(period, date));
 }
 
-/** A meeting on someone's last day still counts, but they show as left that day. */
-export function isActive(member: Member, today: string) {
-  return member.membership_periods.some(
+/** A meeting on someone's last day still counts, but they show as inactive that day. */
+function activePeriod(member: Member, today: string) {
+  return member.membership_periods.find(
     (period) =>
       period.start_date <= today &&
       (!period.end_date || period.end_date > today),
   );
 }
 
-/** The date their latest stay ended, or null if they're active or haven't left. */
+export function isActive(member: Member, today: string) {
+  return activePeriod(member, today) !== undefined;
+}
+
+/** The date their latest stay ended, or null if they're active or haven't started yet. */
 export function inactiveDate(member: Member, today: string) {
   if (isActive(member, today)) return null;
   const end = member.membership_periods.at(-1)?.end_date;
@@ -125,12 +129,12 @@ function meetingOutcome(
   }
   if (presence === 'Present') return 'Guest';
 
-  // Counts every meeting since they left, whether or not they came back. Meetings
+  // Counts every meeting since they went inactive, whether or not they came back. Meetings
   // before someone first joined are not theirs to miss.
   const joinedBefore = member.membership_periods.some(
     (period) => period.start_date < meetingDate,
   );
-  return joinedBefore ? 'Missed while away' : null;
+  return joinedBefore ? 'Missed while inactive' : null;
 }
 
 /**
@@ -163,6 +167,32 @@ export function meetingRecords(
   );
 }
 
+/**
+ * The absences since a member last attended. Starts over when they become active
+ * again, and skips excused and unrecorded meetings.
+ */
+export function missedInARow(
+  member: Member,
+  records: MeetingRecord[],
+  today: string,
+) {
+  const period = activePeriod(member, today);
+  if (!period) return [];
+  const counted = records
+    .filter(
+      (record) =>
+        record.meeting.meeting_date >= period.start_date &&
+        (record.outcome === 'Attended' || record.outcome === 'Absent'),
+    )
+    .sort((a, b) =>
+      b.meeting.meeting_date.localeCompare(a.meeting.meeting_date),
+    );
+  const lastAttended = counted.findIndex(
+    (record) => record.outcome === 'Attended',
+  );
+  return lastAttended === -1 ? counted : counted.slice(0, lastAttended);
+}
+
 function percent(part: number, whole: number) {
   return whole === 0 ? null : Math.round((part / whole) * 100);
 }
@@ -174,7 +204,7 @@ export function summarize(records: MeetingRecord[]) {
   const attended = count('Attended');
   const absent = count('Absent');
   const excused = count('Excused');
-  const away = count('Missed while away');
+  const away = count('Missed while inactive');
   // Chances to attend: meetings held during a stay, minus excused ones and ones
   // nobody has filled in yet.
   const chances = attended + absent;

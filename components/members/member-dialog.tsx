@@ -68,7 +68,7 @@ export function MemberDialog({ member }: { member?: Member }) {
           </div>
           {member ? (
             <p className="text-sm text-muted-foreground">
-              To change when they joined or left, open their page from the roster.
+              To change their join or inactive date, open their page from the roster.
             </p>
           ) : (
             <div className="grid gap-2">

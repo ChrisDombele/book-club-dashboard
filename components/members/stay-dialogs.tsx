@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { markAsLeft, rejoinClub, savePeriod } from "@/lib/club-actions";
+import { markAsInactive, markAsActive, savePeriod } from "@/lib/club-actions";
 import type { MembershipPeriod } from "@/lib/club-types";
 import { useId, useState, type ReactNode } from "react";
 
@@ -115,7 +115,7 @@ function DatesDialog({
   );
 }
 
-export function MarkAsLeftDialog({
+export function MarkAsInactiveDialog({
   memberId,
   today,
 }: {
@@ -124,20 +124,20 @@ export function MarkAsLeftDialog({
 }) {
   return (
     <DatesDialog
-      trigger={<Button variant="outline">Mark as left</Button>}
-      title="Mark as left"
+      trigger={<Button variant="outline">Mark as inactive</Button>}
+      title="Mark as inactive"
       description="Meetings after this date won't count against them. Their history stays."
-      submitLabel="Mark as left"
+      submitLabel="Mark as inactive"
       hidden={{ name: "member_id", value: memberId }}
       fields={[
-        { name: "end_date", label: "Leave date", defaultValue: today, required: true },
+        { name: "end_date", label: "Inactive date", defaultValue: today, required: true },
       ]}
-      action={markAsLeft}
+      action={markAsInactive}
     />
   );
 }
 
-export function RejoinDialog({
+export function MarkAsActiveDialog({
   memberId,
   today,
 }: {
@@ -146,15 +146,15 @@ export function RejoinDialog({
 }) {
   return (
     <DatesDialog
-      trigger={<Button>Rejoin</Button>}
-      title="Rejoin the club"
-      description="Meetings held since they left will show as missed while away."
-      submitLabel="Rejoin"
+      trigger={<Button>Mark as active</Button>}
+      title="Mark as active"
+      description="Meetings held since their inactive date will show as missed while inactive."
+      submitLabel="Mark as active"
       hidden={{ name: "member_id", value: memberId }}
       fields={[
-        { name: "start_date", label: "Rejoin date", defaultValue: today, required: true },
+        { name: "start_date", label: "Active from", defaultValue: today, required: true },
       ]}
-      action={rejoinClub}
+      action={markAsActive}
     />
   );
 }
@@ -168,19 +168,19 @@ export function EditStayDialog({ period }: { period: MembershipPeriod }) {
         </Button>
       }
       title="Edit dates"
-      description="Leave the second date blank if they are still a member."
+      description="Leave the second date blank if they are still active."
       submitLabel="Save changes"
       hidden={{ name: "id", value: period.id }}
       fields={[
         {
           name: "start_date",
-          label: "Join date",
+          label: "Active from",
           defaultValue: period.start_date,
           required: true,
         },
         {
           name: "end_date",
-          label: "Leave date",
+          label: "Inactive date",
           defaultValue: period.end_date ?? "",
         },
       ]}
