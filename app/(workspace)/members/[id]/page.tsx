@@ -2,8 +2,8 @@ import { ClubError } from "@/components/club-error";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import {
   EditStayDialog,
-  MarkAsLeftDialog,
-  RejoinDialog,
+  MarkAsInactiveDialog,
+  MarkAsActiveDialog,
 } from "@/components/members/stay-dialogs";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,21 +24,12 @@ import {
   meetingRecords,
   memberName,
   memberStatus,
+  missedInARow,
   periodCovers,
   summarize,
-  type MeetingRecord,
 } from "@/lib/club-types";
 import Link from "next/link";
 import { Suspense } from "react";
-
-/** How many of the most recent countable meetings they missed in a row. */
-function missedInARow(newestFirst: MeetingRecord[]) {
-  const counted = newestFirst.filter(
-    (record) => record.outcome === "Attended" || record.outcome === "Absent",
-  );
-  const lastAttended = counted.findIndex((record) => record.outcome === "Attended");
-  return counted.slice(0, lastAttended === -1 ? undefined : lastAttended);
-}
 
 async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,13 +52,13 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
   );
   const stats = summarize(records);
   const active = isActive(member, today);
-  const missed = active ? missedInARow(records) : [];
+  const missed = missedInARow(member, records, today);
   const periods = member.membership_periods;
   const hasOpenPeriod = periods.some((period) => !period.end_date);
 
   const cards = [
     {
-      label: "Attended while a member",
+      label: "Attended while active",
       value: formatRate(stats.attendanceRate),
       detail: stats.chances
         ? `${stats.attended} of ${stats.chances} meetings`
@@ -84,7 +75,7 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
       label: "Of all meetings since first joining",
       value: formatRate(stats.sinceJoiningRate),
       detail: stats.sinceJoining
-        ? `${stats.attended} of ${stats.sinceJoining}, including excused and away`
+        ? `${stats.attended} of ${stats.sinceJoining}, including excused and inactive`
         : "No meetings yet",
     },
   ];
@@ -94,7 +85,7 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
     { label: "Total missed", value: stats.missed },
     { label: "Absent", value: stats.absent },
     { label: "Excused", value: stats.excused },
-    { label: "Missed while away", value: stats.away },
+    { label: "Missed while inactive", value: stats.away },
     ...(stats.notRecorded
       ? [{ label: "Not recorded", value: stats.notRecorded }]
       : []),
@@ -116,10 +107,10 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </div>
         {canEdit && hasOpenPeriod ? (
-          <MarkAsLeftDialog memberId={member.id} today={today} />
+          <MarkAsInactiveDialog memberId={member.id} today={today} />
         ) : null}
         {canEdit && !hasOpenPeriod && !active ? (
-          <RejoinDialog memberId={member.id} today={today} />
+          <MarkAsActiveDialog memberId={member.id} today={today} />
         ) : null}
       </div>
 
@@ -129,6 +120,9 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
           {missed.every((record) => record.readBook)
             ? ", but read every book."
             : "."}
+          {canEdit && hasOpenPeriod
+            ? " Consider marking them as inactive."
+            : null}
         </p>
       ) : null}
 
@@ -154,13 +148,13 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
       <section>
         <h2 className="font-serif text-2xl">Membership</h2>
         <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          Each time they were in the club.
+          Each time they were active in the club.
         </p>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Joined</TableHead>
-              <TableHead>Left</TableHead>
+              <TableHead>Active from</TableHead>
+              <TableHead>Inactive date</TableHead>
               <TableHead>Attended</TableHead>
               {canEdit ? (
                 <TableHead className="text-right">Actions</TableHead>
@@ -178,7 +172,7 @@ async function MemberContent({ params }: { params: Promise<{ id: string }> }) {
                 <TableRow key={period.id}>
                   <TableCell>{formatClubDate(period.start_date)}</TableCell>
                   <TableCell>
-                    {period.end_date ? formatClubDate(period.end_date) : "Still a member"}
+                    {period.end_date ? formatClubDate(period.end_date) : "Still active"}
                   </TableCell>
                   <TableCell>
                     {stay.chances

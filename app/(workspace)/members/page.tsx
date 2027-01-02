@@ -4,9 +4,11 @@ import { MemberDialog } from '@/components/members/member-dialog';
 import { MembersRoster } from '@/components/members/members-roster';
 import { getClubData, isAdmin } from '@/lib/club';
 import {
+  inactiveDate,
   isActive,
   meetingRecords,
   memberStatus,
+  missedInARow,
   summarize,
 } from '@/lib/club-types';
 import { Suspense } from 'react';
@@ -19,11 +21,16 @@ async function MembersContent() {
     return <ClubError message={error} />;
   }
 
-  const roster = members.map((member) => ({
-    ...member,
-    status: memberStatus(member, today),
-    stats: summarize(meetingRecords([member], meetings, attendance, today)),
-  }));
+  const roster = members.map((member) => {
+    const records = meetingRecords([member], meetings, attendance, today);
+    return {
+      ...member,
+      status: memberStatus(member, today),
+      inactiveDate: inactiveDate(member, today),
+      missedInARow: missedInARow(member, records, today).length,
+      stats: summarize(records),
+    };
+  });
   const activeMembers = members.filter((member) =>
     isActive(member, today),
   ).length;
@@ -31,11 +38,16 @@ async function MembersContent() {
     (meeting) => meeting.meeting_date <= today,
   ).length;
 
+  const inactiveMembers = members.filter(
+    (member) => !isActive(member, today),
+  ).length;
+
   return (
     <div className="flex flex-col gap-8">
       <p className="text-sm text-muted-foreground">
         {[
           `${activeMembers} active ${activeMembers === 1 ? 'member' : 'members'}`,
+          `${inactiveMembers} inactive ${inactiveMembers === 1 ? 'member' : 'members'}`,
           `${meetingsHeld} ${meetingsHeld === 1 ? 'meeting' : 'meetings'} held`,
         ].join(', ')}
       </p>

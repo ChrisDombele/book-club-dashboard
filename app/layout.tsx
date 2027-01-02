@@ -36,8 +36,8 @@ export default function RootLayout({
       <body className={`${sans.variable} ${serif.variable} font-sans antialiased`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={true}
+          defaultTheme="dark"
+          enableSystem={false}
           disableTransitionOnChange
         >
           {children}
